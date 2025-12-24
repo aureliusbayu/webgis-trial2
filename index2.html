@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Figma Design</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-links">
+            <a href="#">Home</a>
+            <a href="#">About</a>
+        </div>
+        <div class="nav-actions">
+            <button class="map-btn">Map View</button>
+            <div class="profile-circle"></div>
+        </div>
+    </nav>
+
+    <main class="hero">
+        <div class="map-wrapper">
+            <div id="map"></div>
+
+            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+            <script>
+                // 1. Initialize the map
+                var map = L.map('map', {
+                zoomControl: false,
+                scrollWheelZoom: true,
+                smoothWheelZoom: true,
+                zoomAnimation: true,
+                fadeAnimation: true
+            }).setView([-7, 110], 7);
+        
+            L.control.zoom({
+                zoomInText: '<img src="https://cdn-icons-png.flaticon.com/512/32/32339.png" style="width:10px; margin-top:6px;">', 
+                zoomOutText: '<img src="https://cdn-icons-png.flaticon.com/512/1828/1828901.png" style="width:10px; margin-top:6px;">',
+                zoomInTitle: 'Zoom In',
+                zoomOutTitle: 'Zoom Out'
+            }).addTo(map);
+        
+                // 2. Base Maps
+                var osmBase = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(map); 
+        
+                var nasaNight = L.tileLayer('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/2012-11-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg', {
+                    attribution: 'NASA GIBS',
+                    maxZoom: 10
+                });
+        
+                // 3. Overlays (Can be stacked)
+                var gibsUrl = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/{layer}/default/{time}/{tileMatrixSet}/{z}/{y}/{x}.png';
+        
+                var ndvi = L.tileLayer(gibsUrl, {
+                    layer: 'MODIS_Terra_NDVI_8Day',
+                    tileMatrixSet: 'GoogleMapsCompatible_Level9',
+                    time: '2025-12-20',
+                    attribution: 'NASA GIBS'
+                });
+        
+                var landCover = L.tileLayer(gibsUrl, {
+                    layer: 'MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual',
+                    tileMatrixSet: 'GoogleMapsCompatible_Level8',
+                    time: '2022-01-01', // Annual layers use Jan 1st
+                    format: 'png',
+                    transparent: true,
+                    opacity: 1,
+                    attribution: 'NASA GIBS'
+                });
+        
+                var LST = L.tileLayer('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/{layer}/default/{time}/{tileMatrixSet}/{z}/{y}/{x}.png', {
+                    layer: 'MODIS_Terra_Land_Surface_Temp_Day',
+                    tileMatrixSet: 'GoogleMapsCompatible_Level7', // LST is usually 1km resolution
+                    time: '2025-12-20', 
+                    attribution: 'NASA GIBS'
+                });
+        
+        
+                // 4. Group your Base Maps
+                // 4. Layer Control
+                var baseMaps = {
+                    "OpenStreetMap": osmBase,
+                    "NASA Night Lights": nasaNight
+                };
+        
+                var overlays = {
+                    "Vegetation (NDVI)": ndvi,
+                    "Land Cover Type": landCover,
+                    "LST" : LST
+                };
+        
+                L.control.layers(baseMaps, overlays).addTo(map);
+        
+               // --- 1. LAND COVER LEGEND ---
+                var landLegend = L.control({position: 'bottomright'});
+                landLegend.onAdd = function() {
+                    var div = L.DomUtil.create('div', 'info legend');
+                    div.innerHTML = '<h4>Land Cover</h4>' +
+                        '<i style="background:#006400"></i> Forest<br>' +
+                        '<i style="background:#ADFF2F"></i> Grassland<br>' +
+                        '<i style="background:#FFD700"></i> Cropland<br>' +
+                        '<i style="background:#FF0000"></i> Urban<br>' +
+                        '<i style="background:#D3D3D3"></i> Barren';
+                    return div;
+                };
+        
+                // --- 2. NDVI LEGEND ---
+                var ndviLegend = L.control({position: 'bottomright'});
+                ndviLegend.onAdd = function() {
+                    var div = L.DomUtil.create('div', 'info legend');
+                    div.innerHTML = '<h4>Vegetation (NDVI)</h4>' +
+                        '<div class="grad-bar" style="background: linear-gradient(to right, #eaeaea, #ccc682, #91bf51, #004400);"></div>' +
+                        '<div class="grad-labels"><span>Low</span><span>Dense</span></div>';
+                    return div;
+                };
+        
+                // --- 3. LST LEGEND ---
+                var lstLegend = L.control({position: 'bottomright'});
+                lstLegend.onAdd = function() {
+                    var div = L.DomUtil.create('div', 'info legend');
+                    div.innerHTML = '<h4>Surface Temperature</h4>' +
+                        '<div class="grad-bar" style="background: linear-gradient(to right, #4815AA, #3783FF, #4DE94C, #FFEE00, #F60000);"></div>' +
+                        '<div class="grad-labels"><span>Cold</span><span>Hot</span></div>';
+                    return div;
+                };
+        
+                map.on('overlayadd', function(eventLayer) {
+                    if (eventLayer.name === 'Vegetation (NDVI)') ndviLegend.addTo(map);
+                    if (eventLayer.name === 'Land Cover Type') landLegend.addTo(map);
+                    if (eventLayer.name === 'LST') lstLegend.addTo(map);
+                });
+        
+                map.on('overlayremove', function(eventLayer) {
+                    if (eventLayer.name === 'Vegetation (NDVI)') map.removeControl(ndviLegend);
+                    if (eventLayer.name === 'Land Cover Type') map.removeControl(landLegend);
+                    if (eventLayer.name === 'LST') map.removeControl(lstLegend);
+                });
+                if (window.innerWidth < 768) {
+                    map.scrollWheelZoom.disable();
+                }
+            </script>
+
+        </div>
+
+        <div class="content">
+            <p class="description">
+                Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged. It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.
+            </p>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-left">
+            <nav class="footer-nav">
+                <a href="#">Aurelius Bayu Adi Kusuma - 2025</a>
+            </nav>
+        </div>
+        <div class="footer-socials">
+            <a href="#"><i class="fab fa-instagram"></i></a>
+            <a href="#"><i class="fab fa-linkedin"></i></a>
+        </div>
+    </footer>
+</body>
+</html>
